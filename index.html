@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Markdown Preview</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg-sidebar: #252526;
+      --bg-activity: #333333;
+      --bg-editor: #1e1e1e;
+      --bg-preview: #2d2d2d;
+      --bg-status: #007acc;
+      --fg-primary: #cccccc;
+      --fg-secondary: #858585;
+      --border: #3c3c3c;
+      --line-num: #858585;
+      --accent: #569cd6;
+      --green: #6a9955;
+      --orange: #ce9178;
+      --yellow: #dcdcaa;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #1e1e1e;
+      color: var(--fg-primary);
+      overflow: hidden;
+    }
+
+    /* ─── Title Bar ─── */
+    .title-bar {
+      background: #3c3c3c;
+      padding: 8px 16px;
+      font-size: 13px;
+      color: var(--fg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+    .title-bar .tabs {
+      display: flex;
+      gap: 2px;
+    }
+    .title-bar .tab {
+      padding: 4px 16px;
+      background: #2d2d2d;
+      border-radius: 4px 4px 0 0;
+      font-size: 13px;
+      color: var(--fg-secondary);
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+    }
+    .title-bar .tab.active {
+      background: #1e1e1e;
+      color: #fff;
+    }
+    .title-bar .tab i { margin-right: 6px; }
+    .title-bar .actions {
+      color: var(--fg-secondary);
+      display: flex;
+      gap: 12px;
+      -webkit-app-region: no-drag;
+    }
+
+    /* ─── Main Layout ─── */
+    .layout {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+
+    /* ─── Activity Bar ─── */
+    .activity-bar {
+      width: 48px;
+      background: var(--bg-sidebar);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 8px;
+      gap: 8px;
+      border-right: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .activity-bar .icon {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      cursor: pointer;
+      color: var(--fg-secondary);
+      font-size: 18px;
+      position: relative;
+    }
+    .activity-bar .icon.active {
+      color: #fff;
+    }
+    .activity-bar .icon.active::before {
+      content: '';
+      position: absolute;
+      left: -4px;
+      top: 6px;
+      bottom: 6px;
+      width: 2px;
+      background: #fff;
+      border-radius: 0 2px 2px 0;
+    }
+    .activity-bar .icon:hover { color: #fff; }
+
+    /* ─── Sidebar ─── */
+    .sidebar {
+      width: 220px;
+      min-width: 100px;
+      max-width: 400px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      font-size: 13px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .sidebar-header {
+      padding: 10px 16px;
+      text-transform: uppercase;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: var(--fg-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .sidebar-header .action-btn {
+      background: none;
+      border: none;
+      color: var(--fg-secondary);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 2px 4px;
+      border-radius: 3px;
+      line-height: 1;
+    }
+    .sidebar-header .action-btn:hover {
+      color: #fff;
+      background: #2a2d2e;
+    }
+
+    /* ─── File Tree ─── */
+    .tree-container {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 4px 0;
+    }
+    .tree-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 12px;
+      color: var(--fg-secondary);
+      font-size: 13px;
+      padding: 20px;
+      text-align: center;
+    }
+    .tree-placeholder .open-folder-btn {
+      background: #0e639c;
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.15s;
+    }
+    .tree-placeholder .open-folder-btn:hover {
+      background: #1177bb;
+    }
+
+    .tree-item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 0;
+      padding-left: 12px;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--fg-primary);
+      user-select: none;
+      white-space: nowrap;
+      min-height: 24px;
+    }
+    .tree-item:hover {
+      background: #2a2d2e;
+    }
+    .tree-item.selected {
+      background: #37373d;
+    }
+    .tree-item .arrow {
+      width: 16px;
+      flex-shrink: 0;
+      text-align: center;
+      font-size: 10px;
+      color: var(--fg-secondary);
+      transition: transform 0.15s;
+    }
+    .tree-item .arrow.expanded {
+      transform: rotate(90deg);
+    }
+    .tree-item .arrow.hidden {
+      visibility: hidden;
+    }
+    .tree-item .icon {
+      flex-shrink: 0;
+      font-size: 14px;
+      width: 18px;
+      text-align: center;
+    }
+    .tree-item .name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    /* ─── Sidebar Resize Handle ─── */
+    .sidebar-resize-handle {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 4px;
+      height: 100%;
+      cursor: col-resize;
+      z-index: 10;
+    }
+    .sidebar-resize-handle:hover,
+    .sidebar-resize-handle.dragging {
+      background: var(--accent);
+    }
+
+    /* ─── Editor Area ─── */
+    .editor-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* ─── Editor Tabs ─── */
+    .editor-tabs {
+      display: flex;
+      background: var(--bg-editor);
+      border-bottom: 1px solid var(--border);
+      padding-left: 4px;
+      min-height: 35px;
+      align-items: stretch;
+      overflow-x: auto;
+    }
+    .editor-tab {
+      padding: 6px 12px;
+      font-size: 13px;
+      color: var(--fg-secondary);
+      background: #2d2d2d;
+      border-right: 1px solid var(--border);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .editor-tab.active {
+      background: #1e1e1e;
+      color: #fff;
+      border-bottom: 1px solid #1e1e1e;
+      margin-bottom: -1px;
+    }
+    .editor-tab .close {
+      font-size: 14px;
+      opacity: 0;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    .editor-tab:hover .close { opacity: 0.6; }
+    .editor-tab .close:hover { opacity: 1; }
+    .editor-tab .icon { font-size: 12px; }
+
+    /* ─── Split Panes ─── */
+    .split-view {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .split-view .pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+    .split-view .pane:first-child {
+      border-right: 1px solid var(--border);
+    }
+
+    /* ─── Pane Header ─── */
+    .pane-header {
+      padding: 6px 16px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--fg-secondary);
+      background: #252526;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .pane-header .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .pane-header .dot.blue { background: var(--accent); }
+    .pane-header .dot.orange { background: var(--orange); }
+    .pane-header .actions {
+      margin-left: auto;
+      display: flex;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    /* ─── Textarea ─── */
+    #input {
+      flex: 1;
+      padding: 20px 24px;
+      font-size: 14px;
+      line-height: 1.7;
+      background: var(--bg-editor);
+      color: #d4d4d4;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+      tab-size: 2;
+      overflow: auto;
+    }
+    #input::placeholder { color: var(--fg-secondary); }
+
+    /* ─── Preview ─── */
+    #output {
+      flex: 1;
+      padding: 24px 28px;
+      font-size: 15px;
+      line-height: 1.7;
+      background: var(--bg-preview);
+      color: #d4d4d4;
+      overflow-y: auto;
+    }
+
+    /* ─── Markdown Preview Styles ─── */
+    #output h1, #output h2, #output h3, #output h4, #output h5, #output h6 {
+      font-weight: 600;
+      color: #e6e6e6;
+      margin-top: 24px;
+      margin-bottom: 12px;
+      border-bottom: none;
+    }
+    #output h1 { font-size: 2.2em; border-bottom: 1px solid #3c3c3c; padding-bottom: 8px; }
+    #output h2 { font-size: 1.7em; border-bottom: 1px solid #3c3c3c; padding-bottom: 6px; }
+    #output h3 { font-size: 1.35em; }
+    #output h4 { font-size: 1.15em; }
+    #output p { margin: 12px 0; }
+    #output a { color: #3794ff; text-decoration: none; }
+    #output a:hover { text-decoration: underline; }
+    #output strong { color: #e6e6e6; }
+    #output em { color: #e6e6e6; }
+    #output ul, #output ol { margin: 12px 0; padding-left: 28px; }
+    #output li { margin: 4px 0; }
+    #output li > p { margin: 4px 0; }
+    #output li::marker { color: var(--fg-secondary); }
+    #output hr {
+      border: none;
+      border-top: 2px solid #3c3c3c;
+      margin: 24px 0;
+    }
+    #output blockquote {
+      border-left: 3px solid var(--accent);
+      padding: 4px 16px;
+      margin: 16px 0;
+      color: #969696;
+      background: #252526;
+      border-radius: 0 4px 4px 0;
+    }
+    #output blockquote p { margin: 8px 0; }
+    #output code {
+      background: #3c3c3c;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.85em;
+      color: #ce9178;
+    }
+    #output pre {
+      background: #1e1e1e;
+      padding: 16px 20px;
+      border-radius: 4px;
+      overflow-x: auto;
+      margin: 16px 0;
+      border: 1px solid #3c3c3c;
+    }
+    #output pre code {
+      background: none;
+      padding: 0;
+      color: #d4d4d4;
+      font-size: 0.85em;
+      line-height: 1.5;
+    }
+    #output table {
+      border-collapse: collapse;
+      margin: 16px 0;
+      width: 100%;
+    }
+    #output th, #output td {
+      border: 1px solid #3c3c3c;
+      padding: 8px 14px;
+      text-align: left;
+    }
+    #output th {
+      background: #252526;
+      color: #e6e6e6;
+      font-weight: 600;
+    }
+    #output td { background: #2d2d2d; }
+    #output tr:nth-child(even) td { background: #252526; }
+    #output img { max-width: 100%; border-radius: 4px; }
+    #output input[type="checkbox"] { filter: invert(0.7); margin-right: 6px; }
+    #output kbd {
+      background: #3c3c3c;
+      border: 1px solid #555;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 0.85em;
+    }
+
+    /* ─── Status Bar ─── */
+    .status-bar {
+      background: var(--bg-status);
+      padding: 0 12px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      font-size: 12px;
+      color: #fff;
+      gap: 16px;
+      user-select: none;
+      flex-shrink: 0;
+    }
+    .status-bar .left { display: flex; align-items: center; gap: 16px; }
+    .status-bar .right { margin-left: auto; display: flex; align-items: center; gap: 16px; }
+    .status-bar .item {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .status-bar .item:hover { background: rgba(255,255,255,0.12); }
+
+    /* ─── Scrollbar ─── */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #424242; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #555; }
+    ::-webkit-scrollbar-corner { background: transparent; }
+  </style>
+</head>
+<body>
+
+  <!-- ─── Title Bar ─── -->
+  <div class="title-bar">
+    <div class="tabs" id="titleTabs">
+      <span class="tab active"><i>&#x1F4DD;</i> Welcome</span>
+    </div>
+
+  </div>
+
+  <!-- ─── Layout ─── -->
+  <div class="layout">
+
+    <!-- Activity Bar -->
+    <div class="activity-bar">
+      <div class="icon active" id="activityExplorer" title="Explorer">&#x1F4C1;</div>
+      <div class="icon" title="Search">&#x1F50D;</div>
+    </div>
+
+    <!-- Sidebar -->
+    <div class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        EXPLORER
+        <button class="action-btn" id="openFolderBtn" title="Open Folder">&#x1F4C2;</button>
+      </div>
+      <div class="tree-container" id="treeContainer">
+        <div class="tree-placeholder" id="treePlaceholder">
+          <div style="font-size:48px;opacity:0.3;">&#x1F4C1;</div>
+          <p>No folder opened</p>
+          <button class="open-folder-btn" id="openFolderBtn2">Open Folder</button>
+        </div>
+        <div id="treeContent" style="display:none;"></div>
+      </div>
+      <div class="sidebar-resize-handle" id="sidebarResizeHandle"></div>
+    </div>
+
+    <!-- Editor Area -->
+    <div class="editor-area">
+
+      <!-- Editor Tabs -->
+      <div class="editor-tabs" id="editorTabs"></div>
+
+      <!-- Split View -->
+      <div class="split-view">
+
+        <!-- Input Pane -->
+        <div class="pane">
+          <div class="pane-header">
+            <span class="dot blue"></span>
+            <span id="paneTitle">markdown-preview.md</span>
+            <span style="color:var(--fg-secondary);font-weight:400;text-transform:none;letter-spacing:0;" id="paneSubtitle">&mdash; Untitled</span>
+            <span class="actions">&#x2026;</span>
+          </div>
+          <textarea id="input" placeholder="Open a file from the explorer to start editing..."></textarea>
+        </div>
+
+        <!-- Preview Pane -->
+        <div class="pane">
+          <div class="pane-header">
+            <span class="dot orange"></span> Preview
+            <span class="actions">&#x2026;</span>
+          </div>
+          <div id="output"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Status Bar ─── -->
+  <div class="status-bar">
+    <div class="left">
+      <span class="item" id="statusBranch">&#x1F5A5; main</span>
+      <span class="item">&#x2714; 0</span>
+      <span class="item">&#x26A0; 0</span>
+    </div>
+    <div class="right">
+      <span class="item" id="char-count">0 chars</span>
+      <span class="item" id="cursorInfo">Ln 1, Col 1</span>
+      <span class="item">UTF-8</span>
+      <span class="item" id="statusLang">Markdown</span>
+      <span class="item">&#x1F512;</span>
+    </div>
+  </div>
+
+  <!-- ─── Scripts ─── -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script>
+    // ─── DOM Refs ───
+    const input = document.getElementById('input');
+    const output = document.getElementById('output');
+    const charCount = document.getElementById('char-count');
+    const cursorInfo = document.getElementById('cursorInfo');
+    const statusLang = document.getElementById('statusLang');
+    const paneTitle = document.getElementById('paneTitle');
+    const paneSubtitle = document.getElementById('paneSubtitle');
+    const editorTabs = document.getElementById('editorTabs');
+    const titleTabs = document.getElementById('titleTabs');
+    const treeContainer = document.getElementById('treeContainer');
+    const treeContent = document.getElementById('treeContent');
+    const treePlaceholder = document.getElementById('treePlaceholder');
+    const sidebar = document.getElementById('sidebar');
+
+    // ─── State ───
+    const state = {
+      rootHandle: null,
+      rootName: '',
+      nodes: new Map(),       // path -> { handle, children: [...], expanded, loaded }
+      openFiles: [],          // [{ path, name, ext, content, isDirty }]
+      activeFilePath: null,
+      fileIcons: {
+        md: '\u{1F4DD}', js: '\u{1F4E6}', jsx: '\u269B\uFE0F',
+        ts: '\u{1F4D8}', tsx: '\u269B\uFE0F', json: '\u{1F4CB}',
+        css: '\u{1F3A8}', scss: '\u{1F3A8}', less: '\u{1F3A8}',
+        html: '\u{1F310}', htm: '\u{1F310}',
+        png: '\u{1F5BC}\uFE0F', jpg: '\u{1F5BC}\uFE0F', jpeg: '\u{1F5BC}\uFE0F',
+        gif: '\u{1F5BC}\uFE0F', svg: '\u{1F5BC}\uFE0F', webp: '\u{1F5BC}\uFE0F',
+        ico: '\u{1F5BC}\uFE0F',
+        txt: '\u{1F4C4}', py: '\u{1F40D}', rb: '\u{1F48E}',
+        go: '\u{1F535}', rs: '\u{1F980}',
+        yml: '\u{1F4CB}', yaml: '\u{1F4CB}', toml: '\u{1F4CB}', xml: '\u{1F4CB}',
+        sh: '\u26A1', bash: '\u26A1', zsh: '\u26A1',
+        pdf: '\u{1F4D5}', doc: '\u{1F4D8}', docx: '\u{1F4D8}',
+        zip: '\u{1F4E6}', tar: '\u{1F4E6}', gz: '\u{1F4E6}',
+        mp3: '\u{1F3B5}', wav: '\u{1F3B5}', mp4: '\u{1F3AC}',
+        lock: '\u{1F512}',
+        gitignore: '\u{1F4C4}',
+        env: '\u{1F512}',
+      },
+      textExtensions: new Set([
+        'md','js','jsx','ts','tsx','json','css','scss','less','html','htm',
+        'txt','py','rb','go','rs','sh','bash','zsh','yml','yaml','toml',
+        'xml','env','gitignore','dockerfile','makefile','conf','cfg','ini',
+        'log','sql','php','java','c','cpp','h','hpp','swift','kt','r',
+        'pl','pm','lua','vue','svelte','astro','mjs','cjs','mjsx',
+      ]),
+    };
+
+    // ─── Helpers ───
+    function getExt(name) {
+      const i = name.lastIndexOf('.');
+      return i > 0 ? name.substring(i + 1).toLowerCase() : '';
+    }
+
+    function getFileIcon(name) {
+      const ext = getExt(name);
+      if (ext === 'md') return '\u{1F4DD}';
+      if (ext === 'svg') return '\u{1F5BC}\uFE0F';
+      return state.fileIcons[ext] || '\u{1F4C4}';
+    }
+
+    function isTextFile(name) {
+      const ext = getExt(name);
+      return state.textExtensions.has(ext) || state.textExtensions.has(name.toLowerCase());
+    }
+
+    function getFileByPath(path) {
+      return state.openFiles.find(f => f.path === path);
+    }
+
+    function getNode(path) {
+      return state.nodes.get(path);
+    }
+
+    function updateStatusBar() {
+      if (state.activeFilePath) {
+        const file = getFileByPath(state.activeFilePath);
+        if (file) {
+          const ext = file.ext || getExt(file.name);
+          statusLang.textContent = ext ? ext.toUpperCase() : 'Text';
+        }
+      } else {
+        statusLang.textContent = 'Markdown';
+      }
+    }
+
+    // ─── Editor Tabs ───
+    function renderEditorTabs() {
+      editorTabs.innerHTML = '';
+      if (state.openFiles.length === 0) {
+        editorTabs.style.display = 'none';
+        return;
+      }
+      editorTabs.style.display = 'flex';
+
+      state.openFiles.forEach((file, idx) => {
+        const tab = document.createElement('div');
+        tab.className = 'editor-tab' + (file.path === state.activeFilePath ? ' active' : '');
+        tab.dataset.path = file.path;
+
+        const icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = getFileIcon(file.name);
+
+        const name = document.createElement('span');
+        name.textContent = file.name;
+
+        const close = document.createElement('span');
+        close.className = 'close';
+        close.textContent = '\u00D7';
+        close.title = 'Close';
+        close.addEventListener('click', e => {
+          e.stopPropagation();
+          closeTab(file.path);
+        });
+
+        tab.appendChild(icon);
+        tab.appendChild(name);
+        tab.appendChild(close);
+
+        tab.addEventListener('click', () => activateFile(file.path));
+        editorTabs.appendChild(tab);
+      });
+
+      // Update title tabs
+      renderTitleTabs();
+    }
+
+    function renderTitleTabs() {
+      titleTabs.innerHTML = '';
+      if (state.activeFilePath) {
+        const file = getFileByPath(state.activeFilePath);
+        if (file) {
+          const tab = document.createElement('span');
+          tab.className = 'tab active';
+          tab.innerHTML = `<i>\u{1F4DD}</i> ${file.name}`;
+          titleTabs.appendChild(tab);
+          return;
+        }
+      }
+      const tab = document.createElement('span');
+      tab.className = 'tab active';
+      tab.innerHTML = '<i>\u{1F4DD}</i> Welcome';
+      titleTabs.appendChild(tab);
+    }
+
+    function closeTab(path) {
+      const idx = state.openFiles.findIndex(f => f.path === path);
+      if (idx === -1) return;
+
+      state.openFiles.splice(idx, 1);
+
+      if (state.activeFilePath === path) {
+        if (state.openFiles.length > 0) {
+          const newIdx = Math.min(idx, state.openFiles.length - 1);
+          activateFile(state.openFiles[newIdx].path);
+        } else {
+          state.activeFilePath = null;
+          input.value = '';
+          output.innerHTML = '';
+          paneTitle.textContent = 'markdown-preview.md';
+          paneSubtitle.textContent = '\u2014 Untitled';
+          charCount.textContent = '0 chars';
+          renderEditorTabs();
+          updateStatusBar();
+          renderTree();
+        }
+      } else {
+        renderEditorTabs();
+      }
+    }
+
+    // ─── File Activation ───
+    function activateFile(path) {
+      const file = getFileByPath(path);
+      if (!file) return;
+
+      state.activeFilePath = path;
+      input.value = file.content;
+      paneTitle.textContent = file.name;
+      paneSubtitle.textContent = '';
+
+      if (file.ext === 'md') {
+        output.innerHTML = marked.parse(file.content, { breaks: true });
+      } else {
+        output.innerHTML = `<pre style="background:transparent;border:none;padding:0;margin:0;font-family:'JetBrains Mono',monospace;font-size:13px;color:#d4d4d4;white-space:pre-wrap;">${escapeHtml(file.content)}</pre>`;
+      }
+
+      charCount.textContent = `${file.content.length} chars`;
+      renderEditorTabs();
+      renderTree();
+      updateStatusBar();
+    }
+
+    function escapeHtml(str) {
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+      return str.replace(/[&<>"']/g, c => map[c]);
+    }
+
+    // ─── File System Access ───
+    async function openFolder() {
+      if (!('showDirectoryPicker' in window)) {
+        alert('Your browser does not support the File System Access API.\nPlease use Chrome or Edge, and serve this page via HTTP (not file://).');
+        return;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: 'read' });
+        state.rootHandle = handle;
+        state.rootName = handle.name;
+        state.nodes.clear();
+        state.openFiles = [];
+        state.activeFilePath = null;
+        input.value = '';
+        output.innerHTML = '';
+        editorTabs.innerHTML = '';
+        paneTitle.textContent = 'markdown-preview.md';
+        paneSubtitle.textContent = '\u2014 Untitled';
+
+        // Load root children
+        const rootNode = { handle, children: [], expanded: true, loaded: false };
+        state.nodes.set('', rootNode);
+        await loadChildren('');
+
+        renderTree();
+        renderEditorTabs();
+        updateStatusBar();
+        showInTitle(handle.name);
+      } catch (err) {
+        if (err.name !== 'AbortError' && err.name !== 'SecurityError') {
+          console.error('Error opening folder:', err);
+          alert('Error opening folder: ' + err.message);
+        }
+      }
+    }
+
+    async function loadChildren(path) {
+      const node = state.nodes.get(path);
+      if (!node || node.loaded) return;
+
+      const entries = [];
+      try {
+        for await (const [name, handle] of node.handle.entries()) {
+          entries.push({ name, handle, kind: handle.kind });
+        }
+      } catch (err) {
+        console.error('Error reading directory:', path, err);
+        return;
+      }
+
+      // Sort: directories first, then files; alphabetical
+      entries.sort((a, b) => {
+        if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+
+      node.children = entries;
+      node.loaded = true;
+
+      // Create child nodes
+      for (const entry of entries) {
+        const childPath = path ? path + '/' + entry.name : entry.name;
+        const childNode = { handle: entry.handle, children: [], expanded: false, loaded: false };
+        state.nodes.set(childPath, childNode);
+      }
+    }
+
+    async function toggleDirectory(path) {
+      const node = state.nodes.get(path);
+      if (!node) return;
+
+      if (!node.loaded) {
+        await loadChildren(path);
+      }
+
+      node.expanded = !node.expanded;
+      renderTree();
+    }
+
+    async function openFileEntry(handle, path, name) {
+      try {
+        const file = await handle.getFile();
+        const ext = getExt(name);
+
+        if (!isTextFile(name) && ext !== 'md') {
+          // Binary file, show message
+          const content = `[Binary file: ${name}]\n\nThis file cannot be displayed in the editor.`;
+          addOrActivateFile(path, name, ext, content, handle);
+          return;
+        }
+
+        const text = await file.text();
+        addOrActivateFile(path, name, ext, text, handle);
+      } catch (err) {
+        console.error('Error reading file:', err);
+        alert('Error reading file: ' + err.message);
+      }
+    }
+
+    function addOrActivateFile(path, name, ext, content, handle) {
+      // Check if already open
+      const existing = getFileByPath(path);
+      if (existing) {
+        activateFile(path);
+        return;
+      }
+
+      // Limit open files
+      if (state.openFiles.length >= 20) {
+        state.openFiles.shift();
+      }
+
+      state.openFiles.push({ path, name, ext, content, isDirty: false, handle });
+      activateFile(path);
+    }
+
+    function showInTitle(name) {
+      document.title = name + ' - Markdown Preview';
+    }
+
+    // ─── Tree Rendering ───
+    function renderTree() {
+      const rootNode = state.nodes.get('');
+      if (!rootNode) {
+        treePlaceholder.style.display = 'flex';
+        treeContent.style.display = 'none';
+        return;
+      }
+
+      treePlaceholder.style.display = 'none';
+      treeContent.style.display = 'block';
+      treeContent.innerHTML = '';
+      treeContent.appendChild(renderTreeNode('', 0));
+    }
+
+    function renderTreeNode(path, depth) {
+      const node = state.nodes.get(path);
+      if (!node) return document.createDocumentFragment();
+
+      const container = document.createDocumentFragment();
+
+      // Get entries in order
+      const entries = node.children || [];
+
+      for (const entry of entries) {
+        const childPath = path ? path + '/' + entry.name : entry.name;
+        const childNode = state.nodes.get(childPath);
+        const isDir = entry.kind === 'directory';
+        const isOpen = childNode && childNode.expanded;
+        const isSelected = state.activeFilePath === childPath;
+
+        const item = document.createElement('div');
+        item.className = 'tree-item' + (isSelected ? ' selected' : '');
+        item.style.paddingLeft = (12 + depth * 16) + 'px';
+
+        // Arrow
+        const arrow = document.createElement('span');
+        arrow.className = 'arrow' + (isDir ? '' : ' hidden');
+        if (isOpen) arrow.className += ' expanded';
+        arrow.textContent = '\u25B6';
+        item.appendChild(arrow);
+
+        // Icon
+        const icon = document.createElement('span');
+        icon.className = 'icon';
+        icon.textContent = isDir ? (isOpen ? '\u{1F4C2}' : '\u{1F4C1}') : getFileIcon(entry.name);
+        item.appendChild(icon);
+
+        // Name
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'name';
+        nameSpan.textContent = entry.name;
+        item.appendChild(nameSpan);
+
+        // Events
+        if (isDir) {
+          item.addEventListener('click', () => toggleDirectory(childPath));
+        } else {
+          item.addEventListener('click', () => {
+            if (childNode && childNode.handle) {
+              openFileEntry(childNode.handle, childPath, entry.name);
+            }
+          });
+        }
+
+        container.appendChild(item);
+
+        // If directory is expanded, render children
+        if (isDir && isOpen && childNode) {
+          const childrenContainer = renderTreeNode(childPath, depth + 1);
+          container.appendChild(childrenContainer);
+        }
+      }
+
+      return container;
+    }
+
+    // ─── Sidebar Resize ───
+    function initSidebarResize() {
+      const handle = document.getElementById('sidebarResizeHandle');
+      let isDragging = false;
+
+      handle.addEventListener('mousedown', e => {
+        isDragging = true;
+        handle.classList.add('dragging');
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+      });
+
+      document.addEventListener('mousemove', e => {
+        if (!isDragging) return;
+        const rect = sidebar.getBoundingClientRect();
+        const width = Math.max(100, Math.min(400, e.clientX - rect.left));
+        sidebar.style.width = width + 'px';
+      });
+
+      document.addEventListener('mouseup', () => {
+        if (isDragging) {
+          isDragging = false;
+          handle.classList.remove('dragging');
+          document.body.style.cursor = '';
+          document.body.style.userSelect = '';
+        }
+      });
+    }
+
+    // ─── Markdown Preview ───
+    function getCursorInfo(textarea) {
+      const val = textarea.value;
+      const pos = textarea.selectionStart;
+      const before = val.substring(0, pos);
+      const lines = before.split('\n');
+      const line = lines.length;
+      const col = lines[lines.length - 1].length + 1;
+      return { line, col };
+    }
+
+    function render() {
+      const md = input.value;
+      const isMd = state.activeFilePath
+        ? (getFileByPath(state.activeFilePath)?.ext === 'md')
+        : true;
+
+      if (isMd) {
+        output.innerHTML = marked.parse(md, { breaks: true });
+      }
+
+      const chars = md.length;
+      const rendered = output.textContent.length;
+      charCount.textContent = `${chars} chars | ${rendered} rendered`;
+
+      const info = getCursorInfo(input);
+      cursorInfo.textContent = `Ln ${info.line}, Col ${info.col}`;
+
+      // Auto-save content to state
+      if (state.activeFilePath) {
+        const file = getFileByPath(state.activeFilePath);
+        if (file) {
+          file.content = md;
+        }
+      }
+    }
+
+    // ─── Keyboard Shortcuts ───
+    document.addEventListener('keydown', e => {
+      // Ctrl+W / Cmd+W: close active tab
+      if ((e.ctrlKey || e.metaKey) && e.key === 'w') {
+        e.preventDefault();
+        if (state.activeFilePath) {
+          closeTab(state.activeFilePath);
+        }
+      }
+      // Ctrl+O / Cmd+O: open folder
+      if ((e.ctrlKey || e.metaKey) && e.key === 'o') {
+        e.preventDefault();
+        openFolder();
+      }
+      // Ctrl+Tab / Cmd+Tab: cycle tabs
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Tab') {
+        e.preventDefault();
+        if (state.openFiles.length > 1) {
+          const idx = state.openFiles.findIndex(f => f.path === state.activeFilePath);
+          const next = (idx + 1) % state.openFiles.length;
+          activateFile(state.openFiles[next].path);
+        }
+      }
+    });
+
+    // ─── Init ───
+    input.addEventListener('input', render);
+    input.addEventListener('click', render);
+    input.addEventListener('keyup', render);
+
+    document.getElementById('openFolderBtn').addEventListener('click', openFolder);
+    document.getElementById('openFolderBtn2').addEventListener('click', openFolder);
+
+    // Activity bar: clicking explorer toggles sidebar
+    document.getElementById('activityExplorer').addEventListener('click', () => {
+      sidebar.style.display = sidebar.style.display === 'none' ? '' : 'none';
+    });
+
+    initSidebarResize();
+    renderEditorTabs();
+
+    // Show welcome content
+    const welcomeMd = `# Welcome to Markdown Preview
+
+Open a folder using the **Explorer** sidebar (\`Ctrl+O\`) to browse and edit files.
+
+### Features
+
+- **File Tree** — Browse directories and open files
+- **Live Preview** — Renders Markdown as you type
+- **Multi-tab Editing** — Open several files at once
+- **VS Code Dark Theme** — Familiar interface
+
+### Shortcuts
+
+| Key | Action |
+|-----|--------|
+| \`Ctrl+O\` | Open folder |
+| \`Ctrl+W\` | Close current tab |
+| \`Ctrl+Tab\` | Cycle through tabs |
+
+> **Tip:** Click the Explorer icon in the activity bar to toggle the sidebar.
+`;
+    input.value = welcomeMd;
+    output.innerHTML = marked.parse(welcomeMd, { breaks: true });
+    charCount.textContent = `${welcomeMd.length} chars`;
+  </script>
+</body>
+</html>
